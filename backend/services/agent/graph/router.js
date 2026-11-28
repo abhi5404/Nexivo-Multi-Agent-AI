@@ -20,7 +20,7 @@ export const router = async (state) => {
    const prompt = String(state.prompt || "").toLowerCase();
 
    if (
-      /\b(website|web site|webpage|landing page|portfolio|dashboard|clone|food delivery|e-commerce|ecommerce|shop|store|build a|make a)\b/.test(prompt)
+      /\b(website|web site|webpage|landing page|portfolio|dashboard|clone|food delivery|e-commerce|ecommerce|shop|store)\b/.test(prompt)
    ) {
       return {
          ...state,
@@ -30,6 +30,20 @@ export const router = async (state) => {
    if (
       /\b(code|coding|develop|debug|javascript|java|python|react|html|css|function|class|api|program|application)\b/.test(prompt)
    ) {
+      return {
+         ...state,
+         agent: "coding",
+      };
+   }
+   if (
+      /\b(generate|create|make|draw|paint|illustrate|render)\b.{0,40}\b(image|picture|photo|logo|illustration|artwork)\b|\b(image|picture|photo|logo|illustration|artwork)\b.{0,30}\b(of|showing|depicting)\b/.test(prompt)
+   ) {
+      return {
+         ...state,
+         agent: "imageGen",
+      };
+   }
+   if (/\b(build a|make a)\b/.test(prompt)) {
       return {
          ...state,
          agent: "coding",
