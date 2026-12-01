@@ -1,6 +1,48 @@
+import { randomUUID } from "node:crypto";
+import { cloudinary } from "../config/cloudinary.js";
 import { getModels } from "../config/llmModels.js";
+import { generatePdf } from "../utils/generatePdf.js";
+
+const uploadPdfToCloudinary = (buffer, publicId) =>
+    new Promise((resolve, reject) => {
+        const uploadStream = cloudinary.uploader.upload_stream(
+            {
+                folder: "generated-pdfs",
+                public_id: publicId,
+                resource_type: "raw",
+            },
+            (error, result) => {
+                if (error) {
+                    reject(error);
+                    return;
+                }
+                if (!result?.secure_url) {
+                    reject(new Error("Cloudinary did not return a secure PDF URL."));
+                    return;
+                }
+                resolve(result.secure_url);
+            },
+        );
+        uploadStream.end(buffer);
+    });
 
 export const pdfAgent = async (state) => {
+    const cloudinaryVariables = [
+        "CLOUDINARY_CLOUD_NAME",
+        "CLOUDINARY_API_KEY",
+        "CLOUDINARY_API_SECRET",
+    ];
+    const missingCloudinaryVariables = cloudinaryVariables.filter(
+        (name) => !process.env[name],
+    );
+    if (missingCloudinaryVariables.length) {
+        return {
+            ...state,
+            aiResponse: `PDF storage is not configured. Add ${missingCloudinaryVariables.join(", ")} to backend/services/agent/.env and restart the agent service.`,
+            artifacts: [],
+        };
+    }
+
     const llm = await getModels("pdf");
     const prompt = `
 You are an expert document writer.
@@ -31,47 +73,14 @@ ${state.prompt}
     `;
 
     const response = await llm.invoke(prompt);
-    let document;
-    try {
-        document = JSON.parse(String(response.content).trim());
-    } catch (error) {
-        throw new Error("PDF agent returned invalid document JSON.", { cause: error });
-    }
-
-    if (
-        !document ||
-        typeof document !== "object" ||
-        typeof document.title !== "string" ||
-        typeof document.subtitle !== "string" ||
-        !Array.isArray(document.sections) ||
-        document.sections.length < 4 ||
-        document.sections.length > 8 ||
-        document.sections.some(
-            (section) =>
-                !section ||
-                typeof section !== "object" ||
-                typeof section.heading !== "string" ||
-                !Array.isArray(section.points) ||
-                section.points.length < 3 ||
-                section.points.length > 6 ||
-                section.points.some((point) => typeof point !== "string"),
-        )
-    ) {
-        throw new Error("PDF agent returned a document with an invalid structure.");
-    }
-
-    const content = [
-        `# ${document.title}`,
-        document.subtitle,
-        ...document.sections.flatMap((section) => [
-            `## ${section.heading}`,
-            ...section.points.map((point) => `- ${point}`),
-        ]),
-    ].join("\n\n");
+    const data = JSON.parse(String(response.content).trim());
+    const pdfBuffer = await generatePdf(data);
+    const publicId = `pdf-${Date.now()}-${randomUUID()}.pdf`;
+    const downloadUrl = await uploadPdfToCloudinary(pdfBuffer, publicId);
 
     return {
         ...state,
-        aiResponse: content,
+        aiResponse: `# PDF Generated\n\n**${data.title}**\n\n[Download PDF](${downloadUrl})`,
         artifacts: [],
     };
 };
