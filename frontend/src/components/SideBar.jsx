@@ -1,4 +1,5 @@
 import {
+  Coins,
   LogIn,
   LogOut,
   MessageSquare,
@@ -19,6 +20,7 @@ import {
 import { useEffect, useState } from "react";
 import { getConversations } from "../features/getConversations";
 import { auth } from "../../utils/firebase";
+import BillingDrawer from "./billingDrawer";
 
 function SideBar({ onLogin, onLogout }) {
   const dispatch = useDispatch();
@@ -32,8 +34,10 @@ function SideBar({ onLogin, onLogout }) {
     user?.picture ||
     auth.currentUser?.photoURL;
   const plan = user?.plan || "free";
+  const credits = user?.credits ?? 0;
   const [imageErrorUrl, setImageErrorUrl] = useState(null);
   const [collapsed, setCollapsed] = useState(true);
+  const [showBilling, setShowBilling] = useState(false);
 
   const handleCreateConversation = async () => {
     const data = await createConversation();
@@ -61,96 +65,114 @@ function SideBar({ onLogin, onLogout }) {
 
   if (collapsed) {
     return (
-      <aside className="sidebar-rail">
-        <button
-          type="button"
-          title="Expand sidebar"
-          aria-label="Expand sidebar"
-          onClick={() => setCollapsed(false)}
-          className="sidebar-icon-button"
-        >
-          <PanelRight size={16} />
-        </button>
-        <button
-          type="button"
-          title="New chat"
-          aria-label="New chat"
-          onClick={handleCreateConversation}
-          className="sidebar-icon-button sidebar-new-chat"
-        >
-          <Plus size={17} />
-        </button>
-        <div className="sidebar-conversations">
-          {conversations.map((conversation) => {
-            const isActive = selectedConversation?._id === conversation?._id;
+      <>
+        <aside className="sidebar-rail">
+          <button
+            type="button"
+            title="Expand sidebar"
+            aria-label="Expand sidebar"
+            onClick={() => setCollapsed(false)}
+            className="sidebar-icon-button"
+          >
+            <PanelRight size={16} />
+          </button>
+          <button
+            type="button"
+            title="New chat"
+            aria-label="New chat"
+            onClick={handleCreateConversation}
+            className="sidebar-icon-button sidebar-new-chat"
+          >
+            <Plus size={17} />
+          </button>
+          <div className="sidebar-conversations">
+            {conversations.map((conversation) => {
+              const isActive = selectedConversation?._id === conversation?._id;
 
-            return (
-              <button
-                key={conversation._id}
-                type="button"
-                title={conversation.title || "New Chat"}
-                aria-label={conversation.title || "New Chat"}
-                onClick={() => dispatch(selectConversation(conversation))}
-                className={`sidebar-conversation-icon ${
-                  isActive
-                    ? "is-active"
-                    : ""
-                }`}
-              >
-                <MessageSquare size={14} strokeWidth={1.7} />
-              </button>
-            );
-          })}
-        </div>
-        <div className="sidebar-account">
-          {user ? (
-            <>
-              {avatarUrl && imageErrorUrl !== avatarUrl ? (
-                <img
-                  key={avatarUrl}
-                  src={avatarUrl}
-                  alt={user.name || "User"}
-                  title={user.name || "User"}
-                  referrerPolicy="no-referrer"
-                  className="sidebar-avatar"
-                  onError={() => setImageErrorUrl(avatarUrl)}
-                />
-              ) : (
-                <div
-                  title={user.name || "User"}
-                  className="sidebar-avatar sidebar-avatar-fallback"
+              return (
+                <button
+                  key={conversation._id}
+                  type="button"
+                  title={conversation.title || "New Chat"}
+                  aria-label={conversation.title || "New Chat"}
+                  onClick={() => dispatch(selectConversation(conversation))}
+                  className={`sidebar-conversation-icon ${
+                    isActive ? "is-active" : ""
+                  }`}
                 >
-                  <UserRound size={17} strokeWidth={1.8} />
+                  <MessageSquare size={14} strokeWidth={1.7} />
+                </button>
+              );
+            })}
+          </div>
+          <div className="sidebar-account">
+            {user ? (
+              <>
+                {avatarUrl && imageErrorUrl !== avatarUrl ? (
+                  <img
+                    key={avatarUrl}
+                    src={avatarUrl}
+                    alt={user.name || "User"}
+                    title={user.name || "User"}
+                    referrerPolicy="no-referrer"
+                    className="sidebar-avatar"
+                    onError={() => setImageErrorUrl(avatarUrl)}
+                  />
+                ) : (
+                  <div
+                    title={user.name || "User"}
+                    className="sidebar-avatar sidebar-avatar-fallback"
+                  >
+                    <UserRound size={17} strokeWidth={1.8} />
+                  </div>
+                )}
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    title={`${credits} credits`}
+                    aria-label={`${credits} credits`}
+                    aria-expanded={showBilling}
+                    aria-controls="billing-drawer"
+                    onClick={() => setShowBilling(true)}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg border-0 bg-transparent text-yellow-600"
+                  >
+                    <Coins size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    title="Logout"
+                    aria-label="Logout"
+                    onClick={onLogout}
+                    className="sidebar-icon-button sidebar-logout"
+                  >
+                    <LogOut size={15} strokeWidth={1.8} />
+                  </button>
                 </div>
-              )}
+              </>
+            ) : (
               <button
                 type="button"
-                title="Logout"
-                aria-label="Logout"
-                onClick={onLogout}
-                className="sidebar-icon-button sidebar-logout"
+                title="Login"
+                aria-label="Login"
+                onClick={onLogin}
+                className="sidebar-icon-button"
               >
-                <LogOut size={15} strokeWidth={1.8} />
+                <LogIn size={16} strokeWidth={1.8} />
               </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              title="Login"
-              aria-label="Login"
-              onClick={onLogin}
-              className="sidebar-icon-button"
-            >
-              <LogIn size={16} strokeWidth={1.8} />
-            </button>
-          )}
-        </div>
-      </aside>
+            )}
+          </div>
+        </aside>
+        <BillingDrawer
+          open={showBilling}
+          onClose={() => setShowBilling(false)}
+        />
+      </>
     );
   }
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-50 h-screen w-[270px] shrink-0 border-r border-white/[0.06] bg-[#0d0f14] lg:static">
+    <>
+      <aside className="fixed inset-y-0 left-0 z-50 h-screen w-[270px] shrink-0 border-r border-white/[0.06] bg-[#0d0f14] lg:static">
       <div className="flex flex-col h-full">
         <div className="flex items-center gap-2.5 px-4 py-4 border-b border-white/[0.06]">
           <button
@@ -185,7 +207,7 @@ function SideBar({ onLogin, onLogout }) {
             </span>
           </button>
         </div>
-        <div className="flex-1 px-4 py-6">
+        <div className="flex min-h-0 flex-1 flex-col px-4 py-6">
           {conversations.length === 0 ? (
             <div className="px-5 pt-4 pb-1.5 text-[10.5px] font-semibold uppercase tracking-widest text-slate-600">
               No Recent Conversations
@@ -195,7 +217,7 @@ function SideBar({ onLogin, onLogout }) {
               <div className="px-5 pt-4 pb-1.5 text-[10.5px] font-semibold uppercase tracking-widest text-slate-600">
                 Recents
               </div>
-              <div className="flex-1 overflow-y-auto px-2.5 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {conversations.map((conversation) => {
                   const isActive = selectedConversation?._id === conversation?._id;
 
@@ -261,6 +283,17 @@ function SideBar({ onLogin, onLogout }) {
               </span>
               <button
                 type="button"
+                title={`${credits} credits`}
+                aria-label={`${credits} credits`}
+                aria-expanded={showBilling}
+                aria-controls="billing-drawer"
+                onClick={() => setShowBilling(true)}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-0 bg-transparent text-yellow-600"
+              >
+                <Coins size={16} />
+              </button>
+              <button
+                type="button"
                 title="Logout"
                 aria-label="Logout"
                 onClick={onLogout}
@@ -283,7 +316,12 @@ function SideBar({ onLogin, onLogout }) {
           )}
         </div>
       </div>
-    </aside>
+      </aside>
+      <BillingDrawer
+        open={showBilling}
+        onClose={() => setShowBilling(false)}
+      />
+    </>
   );
 }
 

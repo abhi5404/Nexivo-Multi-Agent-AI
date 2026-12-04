@@ -30,7 +30,11 @@ export const login = async (req, res) => {
         userId: user._id,
         name: user.name,
         email: user.email,
-        avatar: user.avatar
+        avatar: user.avatar,
+        plan: user.plan,
+        credits: user.credits,
+        totalCredits: user.totalCredits,
+        planExpiry: user.planExpiry
     }), 'EX', 7 * 24 * 60 * 60      
     ); // Store session in Redis for 7 days
 
@@ -69,3 +73,89 @@ export const logout = async (req, res) => {
         return res.status(500).json({ message: 'Logout failed', error: error.message });
     }
 }
+
+// ------------------update user payment plan and credit------------------- //
+
+export const updateUserPayment = async (req, res) => {
+    try {
+        const serviceKey = process.env.BILLING_SERVICE_KEY;
+        const providedKey = Buffer.from(req.get('x-billing-service-key') || '');
+        const expectedKey = Buffer.from(serviceKey || '');
+
+        if (
+            !expectedKey.length ||
+            providedKey.length !== expectedKey.length ||
+            !crypto.timingSafeEqual(providedKey, expectedKey)
+        ) {
+            return res.status(403).json({ message: "Unauthorized billing request" });
+        }
+
+        const { userId, plan, credits, orderId } = req.body;
+        const validPlans = ["basic", "standard", "premium"];
+        const creditAmount = Number(credits);
+
+        if (
+            !userId ||
+            !orderId ||
+            !validPlans.includes(plan) ||
+            !Number.isInteger(creditAmount) ||
+            creditAmount <= 0
+        ) {
+            return res.status(400).json({ message: "Invalid billing update" });
+        }
+
+        const planExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+        const updateResult = await User.updateOne(
+            {
+                _id: userId,
+                processedPaymentIds: { $ne: orderId },
+            },
+            {
+                $set: { plan, planExpiry },
+                $inc: { credits: creditAmount, totalCredits: creditAmount },
+                $addToSet: { processedPaymentIds: orderId },
+            },
+        );
+        const user = await User.findById(userId);
+
+        if (!user) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        const sessionId = req.cookies?.sessionId;
+        const sessionData = {
+            userId: user._id,
+            name: user.name,
+            email: user.email,
+            avatar: user.avatar,
+            plan: user.plan,
+            credits: user.credits,
+            totalCredits: user.totalCredits,
+            planExpiry: user.planExpiry
+        };
+
+        if (sessionId) {
+            await redis.set(
+                `session-${sessionId}`,
+                JSON.stringify(sessionData),
+                'EX',
+                7 * 24 * 60 * 60
+            );
+        }
+
+        if (
+            updateResult.modifiedCount === 0 &&
+            !user.processedPaymentIds.includes(orderId)
+        ) {
+            return res.status(409).json({ message: "Billing update could not be applied" });
+        }
+
+        return res.status(200).json({
+            message: "User payment updated successfully",
+            user: sessionData,
+        });
+    } catch (error) {
+        console.error("Error updating user payment:", error);
+        return res.status(500).json({ message: "Failed to update user payment" });
+    }
+};
