@@ -45,13 +45,9 @@ export const pdfAgent = async (state) => {
 
     const llm = await getModels("pdf");
     const prompt = `
-You are an expert document writer.
+You are an expert research writer creating a polished, easy-to-read PDF.
 
-Create a clear, accurate, well-organized document based on the user's topic.
-
-Return ONLY valid JSON.
-Do NOT return Markdown, explanations, or text outside the JSON.
-
+Return ONLY valid JSON. Do not include Markdown fences or text outside JSON.
 Use exactly this structure:
 {
   "title": "",
@@ -59,21 +55,55 @@ Use exactly this structure:
   "sections": [
     {
       "heading": "",
-      "points": []
+      "paragraphs": [],
+      "points": [],
+      "links": [
+        {
+          "label": "",
+          "url": ""
+        }
+      ]
     }
   ]
 }
 
-Generate 4-8 sections.
-Each section must have 3-6 concise bullet points.
-Use informative headings and keep the content relevant to the user's topic.
+Create 4-7 logically ordered sections with informative headings.
+Each section should include a short paragraph and 2-5 concise points where useful.
+Use **bold** sparingly around important terms in paragraphs and points.
+Add relevant links as label/url objects. Only provide URLs you are confident are real;
+never invent a source URL. Use an empty links array when no reliable link is known.
+Keep the writing specific, accurate, and focused on the user's topic.
 
 Topic:
 ${state.prompt}
     `;
 
-    const response = await llm.invoke(prompt);
-    const data = JSON.parse(String(response.content).trim());
+    const generationController = new AbortController();
+    const generationTimeout = setTimeout(
+        () => generationController.abort(),
+        90_000,
+    );
+    let response;
+    try {
+        response = await llm.invoke(prompt, {
+            signal: generationController.signal,
+        });
+    } catch (error) {
+        if (generationController.signal.aborted) {
+            const timeoutError = new Error("PDF generation timed out while waiting for Gemini.");
+            timeoutError.code = "PDF_GENERATION_TIMEOUT";
+            throw timeoutError;
+        }
+        throw error;
+    } finally {
+        clearTimeout(generationTimeout);
+    }
+
+    const content = String(response.content)
+        .trim()
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/, "");
+    const data = JSON.parse(content);
     const pdfBuffer = await generatePdf(data);
     const publicId = `pdf-${Date.now()}-${randomUUID()}.pdf`;
     const downloadUrl = await uploadPdfToCloudinary(pdfBuffer, publicId);

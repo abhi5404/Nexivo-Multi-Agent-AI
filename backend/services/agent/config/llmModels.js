@@ -25,6 +25,13 @@ const google = new ChatGoogleGenerativeAI({
     // other params...
 })
 
+const googlePdf = new ChatGoogleGenerativeAI({
+    model: "gemini-3.8-flash",
+    temperature: 0,
+    maxOutputTokens: 4096,
+    maxRetries: 2,
+})
+
 export const getModels = async (agent) => {
     switch (agent) {
         case "chat":
@@ -38,7 +45,7 @@ export const getModels = async (agent) => {
         case "imageGen":
             return groq
         case "pdf":
-            return google
+            return googlePdf
         case "ppt":
             return google
             default:

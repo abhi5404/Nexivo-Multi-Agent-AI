@@ -20,6 +20,7 @@ function ChatInput() {
   const [prompt, setPrompt] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState("auto");
+  const [sendError, setSendError] = useState("");
   const getConversationTitle = (text) => {
     const normalized = text.replace(/\s+/g, " ").trim();
     if (normalized.length <= 48) return normalized;
@@ -32,6 +33,7 @@ function ChatInput() {
     if (!content || isSending) return;
 
     setIsSending(true);
+    setSendError("");
 
     try {
       let conversation = selectedConversation;
@@ -95,6 +97,9 @@ function ChatInput() {
       }
     } catch (error) {
       console.error("Failed to send message:", error);
+      setSendError(
+        error.response?.data?.message || "Could not send the message. Please try again.",
+      );
       setPrompt(content);
     } finally {
       setIsSending(false);
@@ -208,6 +213,11 @@ function ChatInput() {
         </button>
         </div>
       </form>
+      {sendError && (
+        <p role="alert" className="mx-auto mt-2 max-w-3xl text-xs text-rose-300">
+          {sendError}
+        </p>
+      )}
       <p className="mt-2 text-center text-[10px] text-slate-600">
         Nexivo can make mistakes. Check important information.
       </p>

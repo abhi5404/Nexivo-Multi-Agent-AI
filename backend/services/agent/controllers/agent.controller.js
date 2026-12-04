@@ -35,6 +35,11 @@ export const agent = async (req, res) => {
         });
     } catch (error) {
         console.error("Error in agent controller:", error);
+        if (error?.code === "PDF_GENERATION_TIMEOUT") {
+            return res.status(504).json({
+                message: "Gemini took too long to draft the PDF. Try a shorter or more focused topic.",
+            });
+        }
         return res.status(500).json({ message: "Error processing request" });
     }
 }
