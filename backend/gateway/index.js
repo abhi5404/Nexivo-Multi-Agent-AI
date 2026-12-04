@@ -58,13 +58,14 @@ app.use("/api/auth", proxy(process.env.AUTH_SERVICE, {
   },
 }));
 app.use("/api/chat", protect, proxyWithHeader(process.env.CHAT_SERVICE, "/api/chat"));
+app.use("/api/billing", protect, proxyWithHeader(process.env.BILLING_SERVICE, "/api/billing"));
 
 app.get("/api/me", protect, getCurrentUser);
 
 app.get("/", (req, res) => {
-  res.send("Gateway is running");
+  res.json({ message: "hello from gateway" });
 });
 
 app.listen(port, () => {
-  console.log(`Gateway is running on port ${port}`);
+  console.log(`gateway started at ${port}`);
 });
