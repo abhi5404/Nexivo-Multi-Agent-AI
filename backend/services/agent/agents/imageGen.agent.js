@@ -2,6 +2,7 @@ import axios from "axios";
 import { randomUUID } from "node:crypto";
 import { cloudinary } from "../config/cloudinary.js";
 import { getModels } from "../config/llmModels.js";
+import { deductUserCredits } from "../utils/deductCredits.js";
 // import { uploadToS3 } from "../utils/uploadToS3.js";
 // import { getFromS3 } from "../utils/getFromS3.js";
 
@@ -123,6 +124,7 @@ ${state.prompt}
         stage = "Cloudinary upload";
         const downloadUrl = await uploadToCloudinary(buffer, publicId);
 
+        await deductUserCredits(state.userId, state.agent);
         return {
             ...state,
             aiResponse:

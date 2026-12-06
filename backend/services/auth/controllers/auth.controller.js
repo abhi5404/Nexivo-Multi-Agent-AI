@@ -159,3 +159,47 @@ export const updateUserPayment = async (req, res) => {
         return res.status(500).json({ message: "Failed to update user payment" });
     }
 };
+
+//------------------get user payment plan and credit------------------- //
+
+export const deductUserCredits = async (req, res) => {
+    try {
+        const { userId, agent } = req.body;
+        const COST = {
+            chat : 1,
+            search : 2,
+            image : 3,
+            video : 5,
+            pdf : 4,
+            ppt : 4,
+            coding : 3
+        };
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+            const requiredCredits = COST[agent] || 1
+            if(user.credits < requiredCredits) {
+                return res.status(400).json({ message: "Insufficient credits" });
+            }
+            user.credits -= requiredCredits;
+            await user.save();
+        const sessionId = await redis.get(`session-${userId}`);
+        console.log("Session ID:", sessionId);
+        await redis.set(`session-${sessionId}`, JSON.stringify({
+            userId: user._id,
+            name: user.name,
+            email: user.email,
+            avatar: user.avatar,
+            plan: user.plan,
+            credits: user.credits,
+            totalCredits: user.totalCredits,
+            planExpiry: user.planExpiresAt
+        }), 'EX', 7 * 24 * 60 * 60);
+        return res.status(200).json({ message: "Credits deducted successfully", user });
+    } catch (error) {
+        console.error("Error deducting user credits:", error);
+        return res.status(500).json({ message: "Failed to deduct user credits" });
+    }
+        };

@@ -5,6 +5,7 @@ import { addMessage } from "../config/memory.js";
 export const agent = async (req, res) => {
     try {
         const { prompt, conversationId, agent: selectedAgent } = req.body;
+        const userId = req.headers["x-user-id"] || req.userId; // Get userId from headers or req.userId
         if (!prompt?.trim() || !conversationId) {
             return res.status(400).json({ message: "prompt and conversationId are required" });
         }
@@ -16,7 +17,8 @@ export const agent = async (req, res) => {
         const result = await graph.invoke({
             prompt,
             conversationId,
-            agent: selectedAgent || "auto"
+            agent: selectedAgent || "auto",
+            userId 
         })
         const response = String(result.aiResponse || "");
         await addMessage(conversationId, "assistant", response);

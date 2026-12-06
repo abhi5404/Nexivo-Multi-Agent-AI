@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { cloudinary } from "../config/cloudinary.js";
 import { getModels } from "../config/llmModels.js";
+import { getMemory } from "../config/memory.js";
 import { generatePpt } from "../utils/generatePpt.js";
+import { deductUserCredits } from "../utils/deductCredits.js";
+import { getPreviousAssistantMessage } from "../utils/getPreviousAssistantMessage.js";
 
 const uploadPptToCloudinary = (buffer, publicId) =>
     new Promise((resolve, reject) => {
@@ -44,6 +47,8 @@ export const pptAgent = async (state) => {
     }
 
     const llm = await getModels("ppt");
+    const history = await getMemory(state.conversationId);
+    const previousContent = getPreviousAssistantMessage(history, state.prompt);
     const prompt = `
 You are an expert presentation writer and slide designer.
 
@@ -67,16 +72,16 @@ Use exactly this structure:
   ]
 }
 
-Create 5-7 logically ordered content sections. Each section becomes one slide.
-Each section should have one concise overview paragraph and 3-5 short points.
-Use **bold** sparingly around key terms in paragraphs and points.
-Add 0-2 relevant links per section as label/url objects. Only provide URLs you
-are confident are real; never invent a source URL. Use an empty links array
-when no reliable link is known.
-Keep each slide focused, readable, accurate, and specific to the topic.
+If source content is provided, build the slides from it. Preserve its meaning and
+important details; do not replace it with a generic presentation or invent facts.
+Otherwise create 5-7 logically ordered slides with a concise overview and 3-5 short
+points per slide. Add only links you are confident are real.
 
-Topic:
+User request:
 ${state.prompt}
+
+Source content, if the request refers to the previous response:
+${previousContent || "No previous response was referenced."}
     `;
 
     const response = await llm.invoke(prompt);
@@ -89,6 +94,7 @@ ${state.prompt}
     const publicId = `presentation-${Date.now()}-${randomUUID()}.pptx`;
     const downloadUrl = await uploadPptToCloudinary(pptBuffer, publicId);
 
+    await deductUserCredits(state.userId, state.agent);
     return {
         ...state,
         aiResponse: `# PPT Generated\n\n**${data.title}**\n\n[Download PPT](${downloadUrl})`,

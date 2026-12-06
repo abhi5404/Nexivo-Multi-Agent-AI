@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { cloudinary } from "../config/cloudinary.js";
 import { getModels } from "../config/llmModels.js";
+import { getMemory } from "../config/memory.js";
 import { generatePdf } from "../utils/generatePdf.js";
+import { deductUserCredits } from "../utils/deductCredits.js";
+import { getPreviousAssistantMessage } from "../utils/getPreviousAssistantMessage.js";
 
 const uploadPdfToCloudinary = (buffer, publicId) =>
     new Promise((resolve, reject) => {
@@ -44,6 +47,8 @@ export const pdfAgent = async (state) => {
     }
 
     const llm = await getModels("pdf");
+    const history = await getMemory(state.conversationId);
+    const previousContent = getPreviousAssistantMessage(history, state.prompt);
     const prompt = `
 You are an expert research writer creating a polished, easy-to-read PDF.
 
@@ -67,15 +72,18 @@ Use exactly this structure:
   ]
 }
 
-Create 4-7 logically ordered sections with informative headings.
-Each section should include a short paragraph and 2-5 concise points where useful.
-Use **bold** sparingly around important terms in paragraphs and points.
-Add relevant links as label/url objects. Only provide URLs you are confident are real;
-never invent a source URL. Use an empty links array when no reliable link is known.
-Keep the writing specific, accurate, and focused on the user's topic.
+If source content is provided, create a PDF from that content. Preserve its meaning and
+specific details; do not replace it with a generic overview or invent facts. For stories
+or other prose, preserve the prose rather than forcing it into bullet points.
+If no source content is provided, create 4-7 logically ordered sections with informative
+headings, concise paragraphs, and 2-5 points where useful. Add only links you are
+confident are real; otherwise use an empty links array.
 
-Topic:
+User request:
 ${state.prompt}
+
+Source content, if the request refers to the previous response:
+${previousContent || "No previous response was referenced."}
     `;
 
     const generationController = new AbortController();
@@ -108,6 +116,7 @@ ${state.prompt}
     const publicId = `pdf-${Date.now()}-${randomUUID()}.pdf`;
     const downloadUrl = await uploadPdfToCloudinary(pdfBuffer, publicId);
 
+    await deductUserCredits(state.userId, state.agent);
     return {
         ...state,
         aiResponse: `# PDF Generated\n\n**${data.title}**\n\n[Download PDF](${downloadUrl})`,
