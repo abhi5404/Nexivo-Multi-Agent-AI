@@ -48,6 +48,10 @@ export const getModels = async (agent) => {
             return googlePdf
         case "ppt":
             return google
+        case "imageAnalyser":
+            return google
+        case "pdfRag":
+            return google
             default:
             return groq
     }

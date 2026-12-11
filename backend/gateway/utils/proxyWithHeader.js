@@ -1,7 +1,8 @@
 import proxy from "express-http-proxy";
 
-export const proxyWithHeader = (serviceUrl, routePrefix) => {
+export const proxyWithHeader = (serviceUrl, routePrefix, options = {}) => {
   return proxy(serviceUrl, {
+    ...options,
     proxyReqPathResolver: (req) =>
       req.originalUrl.replace(new RegExp(`^${routePrefix}`), ""),
     proxyReqOptDecorator: (proxyReqOpts, srcReq) => {

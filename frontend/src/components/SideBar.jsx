@@ -7,6 +7,8 @@ import {
   PanelRight,
   PenSquare,
   Plus,
+  Moon,
+  Sun,
   UserRound,
 } from "lucide-react";
 import { useSelector } from "react-redux";
@@ -21,8 +23,19 @@ import { useEffect, useState } from "react";
 import { getConversations } from "../features/getConversations";
 import { auth } from "../../utils/firebase";
 import BillingDrawer from "./billingDrawer";
+import PanelResizeHandle from "./PanelResizeHandle";
 
-function SideBar({ onLogin, onLogout }) {
+function SideBar({
+  onLogin,
+  onLogout,
+  isDarkMode,
+  onToggleTheme,
+  collapsed,
+  setCollapsed,
+  width,
+  artifactWidth,
+  onResize,
+}) {
   const dispatch = useDispatch();
   const { conversations, selectedConversation } = useSelector(
     (state) => state.conversation,
@@ -36,37 +49,47 @@ function SideBar({ onLogin, onLogout }) {
   const plan = user?.plan || "free";
   const credits = user?.credits ?? 0;
   const [imageErrorUrl, setImageErrorUrl] = useState(null);
-  const [collapsed, setCollapsed] = useState(true);
   const [showBilling, setShowBilling] = useState(false);
+  const maxWidth =
+    window.innerWidth <= 1023
+      ? Math.min(480, window.innerWidth * 0.88)
+      : Math.min(480, window.innerWidth - artifactWidth - 360);
+
+  const closeOnSmallScreen = () => {
+    if (window.matchMedia("(max-width: 1023px)").matches) {
+      setCollapsed(true);
+    }
+  };
 
   const handleCreateConversation = async () => {
     const data = await createConversation();
     dispatch(addConversation(data));
     dispatch(selectConversation(data));
+    closeOnSmallScreen();
   };
 
-    useEffect(() => {
-      if (!user) {
-        return;
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    const loadConversations = async () => {
+      try {
+        const data = await getConversations();
+        dispatch(setConversations(data));
+      } catch (error) {
+        console.error("Failed to load conversations:", error);
+        dispatch(setConversations([]));
       }
+    };
 
-      const loadConversations = async () => {
-        try {
-          const data = await getConversations();
-          dispatch(setConversations(data));
-        } catch (error) {
-          console.error("Failed to load conversations:", error);
-          dispatch(setConversations([]));
-        }
-      };
-
-      loadConversations();
-    }, [dispatch, user]);
+    loadConversations();
+  }, [dispatch, user]);
 
   if (collapsed) {
     return (
       <>
-        <aside className="sidebar-rail">
+        <aside className="sidebar-rail app-sidebar-rail">
           <button
             type="button"
             title="Expand sidebar"
@@ -75,6 +98,15 @@ function SideBar({ onLogin, onLogout }) {
             className="sidebar-icon-button"
           >
             <PanelRight size={16} />
+          </button>
+          <button
+            type="button"
+            title={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+            aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+            onClick={onToggleTheme}
+            className="sidebar-icon-button"
+          >
+            {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
           </button>
           <button
             type="button"
@@ -95,7 +127,10 @@ function SideBar({ onLogin, onLogout }) {
                   type="button"
                   title={conversation.title || "New Chat"}
                   aria-label={conversation.title || "New Chat"}
-                  onClick={() => dispatch(selectConversation(conversation))}
+                  onClick={() => {
+                    dispatch(selectConversation(conversation));
+                    closeOnSmallScreen();
+                  }}
                   className={`sidebar-conversation-icon ${
                     isActive ? "is-active" : ""
                   }`}
@@ -172,22 +207,46 @@ function SideBar({ onLogin, onLogout }) {
 
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 z-50 h-screen w-[270px] shrink-0 border-r border-white/[0.06] bg-[#0d0f14] lg:static">
+      <button
+        type="button"
+        className="sidebar-backdrop"
+        aria-label="Close sidebar"
+        onClick={() => setCollapsed(true)}
+      />
+      <aside
+        className="app-sidebar-expanded h-screen w-[270px] shrink-0 border-r border-white/[0.06] bg-[#0d0f14] dark:bg-transparent"
+        style={{ "--sidebar-width": `${width}px` }}
+      >
       <div className="flex flex-col h-full">
-        <div className="flex items-center gap-2.5 px-4 py-4 border-b border-white/[0.06]">
+        <div className="app-panel-header flex h-14 shrink-0 items-center gap-2.5 border-b border-white/[0.06] px-4">
           <button
             type="button"
             title="Collapse sidebar"
             aria-label="Collapse sidebar"
             onClick={() => setCollapsed(true)}
-            className="hidden h-7 w-7 items-center justify-center rounded-lg border-none bg-transparent text-slate-500 transition-colors duration-150 hover:bg-white/[0.05] hover:text-slate-200 lg:flex"
+            className="flex h-7 w-7 items-center justify-center rounded-lg border-none bg-transparent text-slate-500 transition-colors duration-150 hover:bg-white/[0.05] hover:text-slate-200"
           >
             <PanelLeft size={16} />
           </button>
           <span className="text-[16px] font-semibold text-slate-100 tracking-tight flex-1">
             Nexivo
           </span>
-          <button className="flex items-center justify-center w-7 h-7 rounded-lg text-slate-500 hover:text-slate-200 hover:bg-white/[0.05] transition-colors duration-150 bg-transparent border-none cursor-pointer">
+          <button
+            type="button"
+            title={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+            aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+            onClick={onToggleTheme}
+            className="flex h-7 w-7 items-center justify-center rounded-lg border-none bg-transparent text-slate-500 transition-colors duration-150 hover:bg-white/[0.05] hover:text-slate-200"
+          >
+            {isDarkMode ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
+          <button
+            type="button"
+            title="New chat"
+            aria-label="New chat"
+            onClick={handleCreateConversation}
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border-none bg-transparent text-slate-500 transition-colors duration-150 hover:bg-white/[0.05] hover:text-slate-200"
+          >
             <PenSquare size={14} />
           </button>
         </div>
@@ -225,7 +284,10 @@ function SideBar({ onLogin, onLogout }) {
                     <button
                       key={conversation._id}
                       type="button"
-                      onClick={() => dispatch(selectConversation(conversation))}
+                      onClick={() => {
+                        dispatch(selectConversation(conversation));
+                        closeOnSmallScreen();
+                      }}
                       className={`group mb-1 flex w-full cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors duration-200 ${
                         isActive
                           ? "border-indigo-400/15 bg-indigo-500/[0.08]"
@@ -316,6 +378,14 @@ function SideBar({ onLogin, onLogout }) {
           )}
         </div>
       </div>
+      <PanelResizeHandle
+        label="sidebar"
+        edge="right"
+        value={width}
+        min={220}
+        max={Math.max(220, maxWidth)}
+        onResize={onResize}
+      />
       </aside>
       <BillingDrawer
         open={showBilling}

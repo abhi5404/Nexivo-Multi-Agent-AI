@@ -207,7 +207,7 @@ function BillingDrawer({ open, onClose }) {
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ duration: 0.24, ease: "easeOut" }}
-            className="fixed inset-y-0 right-0 z-[61] flex h-screen w-full max-w-[420px] flex-col border-l border-white/[0.08] bg-[#0f1117] shadow-2xl shadow-black/50"
+            className="app-billing-panel fixed inset-y-0 right-0 z-[61] flex h-screen w-full max-w-[420px] flex-col border-l border-white/[0.08] bg-[#0f1117] shadow-2xl shadow-black/50"
           >
             <header className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
               <div className="flex items-center gap-3">

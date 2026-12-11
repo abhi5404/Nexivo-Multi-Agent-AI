@@ -21,7 +21,13 @@ app.use(cors({
 app.use(morgan("dev"));
 app.use(express.json());
 app.use(cookieParser());
-app.use("/api/agent", protect, proxyWithHeader(process.env.AGENT_SERVICE, "/api/agent"));
+app.use(
+  "/api/agent",
+  protect,
+  proxyWithHeader(process.env.AGENT_SERVICE, "/api/agent", {
+    parseReqBody: false,
+  }),
+);
 app.post("/api/auth/logout", async (req, res) => {
   try {
     const sessionId = req.cookies?.sessionId;
@@ -59,7 +65,13 @@ app.use("/api/auth", proxy(process.env.AUTH_SERVICE, {
 }));
 app.use("/api/chat", protect, proxyWithHeader(process.env.CHAT_SERVICE, "/api/chat"));
 app.use("/api/billing", protect, proxyWithHeader(process.env.BILLING_SERVICE, "/api/billing"));
-app.use("/api/agent", protect, proxyWithHeader(process.env.AGENT_SERVICE, "/api/agent"));
+app.use(
+  "/api/agent",
+  protect,
+  proxyWithHeader(process.env.AGENT_SERVICE, "/api/agent", {
+    parseReqBody: false,
+  }),
+);
 
 app.get("/api/me", protect, getCurrentUser);
 

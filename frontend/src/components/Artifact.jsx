@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import { AnimatePresence, motion } from "motion/react";
 import Editor from '@monaco-editor/react';
+import PanelResizeHandle from "./PanelResizeHandle";
 import {
   Check,
   Code2,
@@ -33,26 +34,42 @@ const detectLanguage = (fileName = "") => {
   return "plaintext";
 };
 
-function Artifact() {
+function Artifact({
+  mobileOpen,
+  onCloseMobile,
+  width,
+  sidebarWidth,
+  onResize,
+}) {
   const artifacts = useSelector((state) => state.message.artifacts);
   const [collapsed, setCollapsed] = useState(false);
-  const [activeArtifact, setActiveArtifact] = useState(0);
-  const [activeFile, setActiveFile] = useState(0);
+  const [artifactSelection, setArtifactSelection] = useState(() => ({
+    source: artifacts,
+    artifactIndex: 0,
+    fileIndex: 0,
+  }));
+  const hasCurrentSelection = artifactSelection.source === artifacts;
+  const activeArtifact = hasCurrentSelection
+    ? artifactSelection.artifactIndex
+    : 0;
+  const activeFile = hasCurrentSelection ? artifactSelection.fileIndex : 0;
   const [tab, setTab] = useState("code");
   const [previewMode, setPreviewMode] = useState("desktop");
   const [copied, setCopied] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
 
-  useEffect(() => {
-    setActiveArtifact(0);
-    setActiveFile(0);
-  }, [artifacts]);
-
   const artifact = artifacts[activeArtifact] || artifacts[0];
-  const files = Array.isArray(artifact?.files) ? artifact.files : [];
+  const files = useMemo(
+    () => (Array.isArray(artifact?.files) ? artifact.files : []),
+    [artifact],
+  );
   const file = files[activeFile] || files[0];
   const projectName =
     artifact?.title || artifact?.name || artifact?.type || "Project";
+  const maxWidth =
+    window.innerWidth <= 1023
+      ? Math.min(720, window.innerWidth * 0.94)
+      : Math.min(720, window.innerWidth - sidebarWidth - 360);
 
   const previewHtml = useMemo(() => {
     if (!files.length) return "";
@@ -76,7 +93,7 @@ function Artifact() {
       /<\/head>/i,
       `<style>${css}</style></head>`,
     );
-    html = html.replace(/<\/body>/i, `<script>${js}<\/script></body>`);
+    html = html.replace(/<\/body>/i, `<script>${js}</script></body>`);
     return html;
   }, [files]);
 
@@ -109,14 +126,30 @@ function Artifact() {
   };
 
   return (
+    <>
+    {mobileOpen && (
+      <motion.button
+        type="button"
+        className="app-artifact-backdrop"
+        aria-label="Close artifacts"
+        onClick={onCloseMobile}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+      />
+    )}
     <motion.aside
       layout
       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-      className={`hidden h-screen shrink-0 border-l border-white/[0.06] bg-[#101217] lg:flex ${
-        collapsed ? "w-[52px]" : "w-[420px]"
-      }`}
+      className={`app-artifact-panel hidden h-screen shrink-0 border-l border-white/[0.06] bg-[#101217] dark:bg-transparent lg:flex ${
+        collapsed && !mobileOpen ? "w-[52px]" : "w-[420px]"
+      } ${mobileOpen ? "app-artifact-mobile-open" : ""}`}
+      style={{
+        "--artifact-width": `${width}px`,
+        ...(mobileOpen ? {} : { width: collapsed ? 52 : width }),
+      }}
     >
-      {collapsed ? (
+      {collapsed && !mobileOpen ? (
         <motion.button
           type="button"
           aria-label="Open artifact panel"
@@ -143,7 +176,7 @@ function Artifact() {
           transition={{ duration: 0.18 }}
           className="flex h-full min-w-0 flex-1 flex-col"
         >
-          <header className="flex h-14 shrink-0 items-center justify-between border-b border-white/[0.06] px-3">
+          <header className="app-panel-header flex h-14 shrink-0 items-center justify-between border-b border-white/[0.06] px-4">
             <div className="flex min-w-0 items-center gap-2.5">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-indigo-400/15 bg-indigo-500/10 text-indigo-300">
                 <FolderCode size={15} />
@@ -171,10 +204,16 @@ function Artifact() {
               )}
               <button
                 type="button"
-                onClick={() => setCollapsed(true)}
+                onClick={() => {
+                  if (mobileOpen) {
+                    onCloseMobile?.();
+                  } else {
+                    setCollapsed(true);
+                  }
+                }}
                 className="flex h-8 w-8 items-center justify-center rounded-lg border-0 bg-transparent text-slate-500 transition-colors hover:bg-white/[0.05] hover:text-slate-200"
-                title="Collapse"
-                aria-label="Collapse artifacts"
+                title={mobileOpen ? "Close artifacts" : "Collapse"}
+                aria-label={mobileOpen ? "Close artifacts" : "Collapse artifacts"}
               >
                 <PanelRightClose size={15} />
               </button>
@@ -182,15 +221,18 @@ function Artifact() {
           </header>
 
           {artifacts.length > 1 && (
-            <div className="flex shrink-0 gap-1.5 border-b border-white/[0.06] px-3 py-2">
+            <div className="flex shrink-0 gap-1.5 border-b border-white/[0.06] px-4 py-2">
               {artifacts.map((item, index) => (
                 <button
                   key={item.id || item.title || index}
                   type="button"
-                  onClick={() => {
-                    setActiveArtifact(index);
-                    setActiveFile(0);
-                  }}
+                  onClick={() =>
+                    setArtifactSelection({
+                      source: artifacts,
+                      artifactIndex: index,
+                      fileIndex: 0,
+                    })
+                  }
                   className={`h-1.5 flex-1 rounded-full border-0 transition-colors ${
                     index === activeArtifact
                       ? "bg-indigo-400"
@@ -202,7 +244,7 @@ function Artifact() {
             </div>
           )}
 
-          <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.06] px-3">
+          <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.06] px-4">
             <div className="flex items-center gap-1 rounded-lg border border-white/[0.06] bg-black/10 p-1">
               <button
                 type="button"
@@ -287,7 +329,13 @@ function Artifact() {
                     <button
                       key={`${item.name || "file"}-${index}`}
                       type="button"
-                      onClick={() => setActiveFile(index)}
+                      onClick={() =>
+                        setArtifactSelection({
+                          source: artifacts,
+                          artifactIndex: activeArtifact,
+                          fileIndex: index,
+                        })
+                      }
                       className={`mb-1 flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${
                         index === activeFile
                           ? "border-indigo-400/15 bg-indigo-500/10 text-slate-200"
@@ -442,7 +490,18 @@ function Artifact() {
           </AnimatePresence>
         </motion.div>
       )}
+      {!collapsed && (
+        <PanelResizeHandle
+          label="artifacts panel"
+          edge="left"
+          value={width}
+          min={300}
+          max={Math.max(300, maxWidth)}
+          onResize={onResize}
+        />
+      )}
     </motion.aside>
+    </>
   );
 }
 

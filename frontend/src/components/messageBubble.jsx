@@ -1,11 +1,19 @@
-import { Bot, Check, Copy, ExternalLink, UserRound } from "lucide-react";
+import {
+  Bot,
+  Check,
+  Copy,
+  ExternalLink,
+  FileText,
+  Image,
+  UserRound,
+} from "lucide-react";
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
 
-function MessageBubble({ role, content , images }) {
+function MessageBubble({ role, content, images, file }) {
   const isUser = role === "user";
   const [lightbox, setLightbox] = useState(null);
   const [copiedCode, setCopiedCode] = useState("");
@@ -126,7 +134,7 @@ function MessageBubble({ role, content , images }) {
   return (
     <>
       <article
-        className={`flex gap-3 ${isUser ? "flex-row-reverse" : ""}`}
+        className={`app-message-row flex gap-3 ${isUser ? "flex-row-reverse" : ""}`}
       >
       <div
         className={`chat-message-avatar ${
@@ -136,14 +144,26 @@ function MessageBubble({ role, content , images }) {
         {isUser ? <UserRound size={15} /> : <Bot size={15} />}
       </div>
       <div
-        className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-6 ${
+        className={`app-message-bubble max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-6 ${
           isUser
-            ? "whitespace-pre-wrap rounded-tr-md bg-indigo-500/15 text-indigo-50"
-            : "rounded-tl-md bg-white/[0.045] text-slate-300"
+            ? "is-user whitespace-pre-wrap rounded-tr-md bg-indigo-500/15 text-indigo-50"
+            : "is-assistant rounded-tl-md bg-white/[0.045] text-slate-300"
         }`}
       >
         {isUser ? (
-          content
+          <>
+            {file && (
+              <div className="mb-2 flex max-w-[260px] items-center gap-2 rounded-lg border border-indigo-200/10 bg-black/10 px-2.5 py-2 text-xs">
+                {file.type === "application/pdf" ? (
+                  <FileText size={15} className="shrink-0 text-rose-200" />
+                ) : (
+                  <Image size={15} className="shrink-0 text-indigo-200" />
+                )}
+                <span className="truncate">{file.name}</span>
+              </div>
+            )}
+            {content}
+          </>
         ) : (
           <>
             <div className="chat-markdown">

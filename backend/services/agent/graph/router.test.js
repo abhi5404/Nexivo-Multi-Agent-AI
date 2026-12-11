@@ -23,3 +23,23 @@ test("an explicitly selected agent takes precedence over auto routing", async ()
 
     assert.equal(result.agent, "coding");
 });
+
+test("uploaded PDFs route to PDF analysis even when another agent is selected", async () => {
+    const result = await router({
+        agent: "chat",
+        prompt: "Summarize this",
+        file: { mimetype: "application/pdf" },
+    });
+
+    assert.equal(result.agent, "pdfRag");
+});
+
+test("uploaded images route to image analysis even when another agent is selected", async () => {
+    const result = await router({
+        agent: "image",
+        prompt: "Describe this",
+        file: { mimetype: "image/png" },
+    });
+
+    assert.equal(result.agent, "imageAnalyser");
+});

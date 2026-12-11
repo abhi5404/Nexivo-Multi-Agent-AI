@@ -51,6 +51,21 @@ export const inferAgentFromPrompt = (prompt) => {
 };
 
 export const router = async (state) => {
+    const fileType = state.file?.mimetype;
+    if (fileType === "application/pdf") {
+        return {
+            ...state,
+            agent: "pdfRag",
+        };
+    }
+
+    if (fileType?.startsWith("image/")) {
+        return {
+            ...state,
+            agent: "imageAnalyser",
+        };
+    }
+
     const selectedAgent = String(state.agent || "auto").toLowerCase();
     const mappedAgent = explicitAgent(selectedAgent);
     if (mappedAgent) {

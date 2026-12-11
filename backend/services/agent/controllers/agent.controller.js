@@ -4,10 +4,18 @@ import { addMessage } from "../config/memory.js";
 
 export const agent = async (req, res) => {
     try {
-        const { prompt, conversationId, agent: selectedAgent } = req.body;
+        const { conversationId, agent: selectedAgent } = req.body;
+        const file = req.file; // Access the uploaded file
+        const prompt = req.body.prompt?.trim() || (
+            file?.mimetype === "application/pdf"
+                ? "Summarize this PDF"
+                : file?.mimetype?.startsWith("image/")
+                  ? "Analyze this image"
+                  : ""
+        );
         const userId = req.headers["x-user-id"] || req.userId; // Get userId from headers or req.userId
-        if (!prompt?.trim() || !conversationId) {
-            return res.status(400).json({ message: "prompt and conversationId are required" });
+        if (!prompt || !conversationId) {
+            return res.status(400).json({ message: "prompt or an image/PDF file and conversationId are required" });
         }
         await addMessage(conversationId, "user", prompt);
         const { graph } = await import("../graph/graph.js");
@@ -18,7 +26,8 @@ export const agent = async (req, res) => {
             prompt,
             conversationId,
             agent: selectedAgent || "auto",
-            userId 
+            userId ,
+            file // Pass the uploaded file to the graph.invoke function
         })
         const response = String(result.aiResponse || "");
         await addMessage(conversationId, "assistant", response);
@@ -33,7 +42,6 @@ export const agent = async (req, res) => {
             response: result.aiResponse,
             images: result.images || [],
             artifacts: result.artifacts || []
-
         });
     } catch (error) {
         console.error("Error in agent controller:", error);
