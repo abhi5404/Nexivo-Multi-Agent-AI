@@ -1,5 +1,7 @@
 import axios from "axios";
+import fs from "node:fs/promises";
 import { addMessage } from "../config/memory.js";
+import { checkAgentLimit } from "../config/agentLimit.js";
 
 
 export const agent = async (req, res) => {
@@ -17,6 +19,27 @@ export const agent = async (req, res) => {
         if (!prompt || !conversationId) {
             return res.status(400).json({ message: "prompt or an image/PDF file and conversationId are required" });
         }
+        if (!userId) {
+            return res.status(401).json({ message: "Authentication is required." });
+        }
+
+        const rateLimitAgent =
+            file?.mimetype === "application/pdf"
+                ? "pdf"
+                : file?.mimetype?.startsWith("image/")
+                  ? "image"
+                  : selectedAgent || "chat";
+        try {
+            await checkAgentLimit(userId, rateLimitAgent);
+        } catch (error) {
+            if (file?.path) {
+                await fs.unlink(file.path).catch((cleanupError) => {
+                    console.error("Failed to remove rate-limited upload:", cleanupError);
+                });
+            }
+            throw error;
+        }
+
         await addMessage(conversationId, "user", prompt);
         const { graph } = await import("../graph/graph.js");
         await axios.post(`${process.env.CHAT_SERVICE}/save-message`, {
@@ -44,6 +67,10 @@ export const agent = async (req, res) => {
             artifacts: result.artifacts || []
         });
     } catch (error) {
+        if (error?.status === 429 && error.data) {
+            res.set("Retry-After", String(error.data.remainingTime));
+            return res.status(429).json(error.data);
+        }
         console.error("Error in agent controller:", error);
         if (error?.code === "PDF_GENERATION_TIMEOUT") {
             return res.status(504).json({

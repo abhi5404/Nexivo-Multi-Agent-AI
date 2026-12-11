@@ -17,6 +17,25 @@ app.get("/", (req, res) => {
   res.send("Agent service is running");
 });
 
+app.use((err, req, res, next) => {
+  console.error("Unhandled request error:", err);
+
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  const errorStatus = err.statusCode || err.status;
+  const statusCode =
+    Number.isInteger(errorStatus) && errorStatus >= 400 && errorStatus < 600
+      ? errorStatus
+      : 500;
+
+  res.status(statusCode).json({
+    success: false,
+    message: statusCode < 500 ? err.message : "Internal server error",
+  });
+});
+
 app.listen(port, () => {
   console.log(`Agent service is running on port ${port}`);
 });
