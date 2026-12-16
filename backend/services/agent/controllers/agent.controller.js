@@ -70,7 +70,7 @@ export const agent = async (req, res) => {
             res.flushHeaders();
         }
 
-        await getMemory(conversationId);
+      await getMemory(conversationId, userId);
         await axios.post(`${process.env.CHAT_SERVICE}/save-message`, {
             conversationId , role: "user", content: prompt
         }, {
