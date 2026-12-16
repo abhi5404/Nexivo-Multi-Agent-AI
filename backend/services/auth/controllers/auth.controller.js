@@ -39,13 +39,13 @@ export const login = async (req, res) => {
     ); // Store session in Redis for 7 days
 
 
-   res.cookie('sessionId', sessionId, {
-    httpOnly: true,
-    secure: false, // Set to true if using HTTPS
-    sameSite: 'strict',
-    path: '/',
-    maxAge: 24 * 60 * 60 * 1000 // 24 hours
-   });
+res.cookie("sessionId", sessionId, {
+  httpOnly: true,
+  secure: true,
+  sameSite: "none",
+  path: "/",
+  maxAge: 24 * 60 * 60 * 1000,
+});
 return res.status(200).json({ message: 'Login successful', user });
     } catch (error) {
       return res.status(500).json({ message: 'Login failed', error: error.message });

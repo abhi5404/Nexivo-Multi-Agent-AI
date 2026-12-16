@@ -36,13 +36,12 @@ app.post("/api/auth/logout", async (req, res) => {
       await redis.del(`session-${sessionId}`);
     }
 
-    res.clearCookie("sessionId", {
-      httpOnly: true,
-      secure: false,
-      sameSite: "strict",
-      path: "/",
-    });
-
+ res.clearCookie("sessionId", {
+  httpOnly: true,
+  secure: true,
+  sameSite: "none",
+  path: "/",
+});
     return res.status(200).json({ message: "Logout successful" });
   } catch (error) {
     console.error("Logout failed:", error.message);
