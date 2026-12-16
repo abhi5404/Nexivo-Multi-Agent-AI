@@ -123,7 +123,9 @@ function MessageList({ isLoading, isLoadingHistory }) {
                 file={message.file}
               />
             ))}
-            {isLoading && (
+            {isLoading && !messages.some(
+  (message) => message.role === "assistant" && !message.content?.trim()
+) && (
               <div
                 className="app-thinking-row flex items-center gap-3"
                 role="status"
