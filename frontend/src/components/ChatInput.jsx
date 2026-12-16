@@ -1,5 +1,5 @@
 import { LoaderCircle, Mic, Paperclip, Send, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { createConversation } from "../features/createConversation";
 import sendMessage from "../features/sendMessage";
@@ -18,7 +18,13 @@ import {
   setConvTitle,
 } from "../redux/conversationSlice";
 import { updateConversation } from "../features/updateConversations";
-import { addMessage, setArtifacts } from "../redux/messageSlice";
+import {
+  addMessage,
+  removeMessage,
+  setArtifacts,
+  updateMessageContent,
+} from "../redux/messageSlice";
+import { generateConversationTitle } from "../features/conversationTitle";
 
 function ChatInput({ onRequestStart, onRequestEnd }) {
   const dispatch = useDispatch();
@@ -31,7 +37,12 @@ function ChatInput({ onRequestStart, onRequestEnd }) {
   const [selectedFile, setSelectedFile] = useState(null);
   const [sendError, setSendError] = useState("");
   const fileInputRef = useRef(null);
+  const activeConversationIdRef = useRef(selectedConversation?._id || null);
   const maxFileSize = 20 * 1024 * 1024;
+
+  useEffect(() => {
+    activeConversationIdRef.current = selectedConversation?._id || null;
+  }, [selectedConversation?._id]);
 
   const handleFileChange = (event) => {
     const file = event.target.files?.[0];
@@ -56,12 +67,6 @@ function ChatInput({ onRequestStart, onRequestEnd }) {
     setSendError("");
   };
 
-  const getConversationTitle = (text) => {
-    const normalized = text.replace(/\s+/g, " ").trim();
-    if (normalized.length <= 48) return normalized;
-    return `${normalized.slice(0, 45).trimEnd()}...`;
-  };
-
   const handleSendMessage = async (event) => {
     event?.preventDefault();
     const fileToSend = selectedFile;
@@ -75,6 +80,7 @@ function ChatInput({ onRequestStart, onRequestEnd }) {
     setIsSending(true);
     setSendError("");
     setSelectedFile(null);
+    let assistantClientId = null;
 
     try {
       let conversation = selectedConversation;
@@ -82,6 +88,7 @@ function ChatInput({ onRequestStart, onRequestEnd }) {
         conversation = await createConversation();
         dispatch(addConversation(conversation));
         dispatch(selectConversation(conversation));
+        activeConversationIdRef.current = conversation._id;
       }
       onRequestStart?.(conversation._id);
 
@@ -90,23 +97,23 @@ function ChatInput({ onRequestStart, onRequestEnd }) {
         conversation.title === "New Conversation" ||
         conversation.title === "New Chat"
       ) {
-        const title = getConversationTitle(content);
-        try {
-          const updatedConversation = await updateConversation({
-            id: conversation._id,
-            title,
-          });
-          dispatch(
-            setConvTitle({
-              conversationId: conversation._id,
-              title: updatedConversation.title,
-            }),
-          );
-          conversation = updatedConversation;
-        } catch (error) {
-          console.error("Failed to update conversation title:", error);
-          dispatch(setConvTitle({ conversationId: conversation._id, title }));
-          conversation = { ...conversation, title };
+        const title = generateConversationTitle(content);
+        if (title) {
+          try {
+            const updatedConversation = await updateConversation({
+              id: conversation._id,
+              title,
+            });
+            dispatch(
+              setConvTitle({
+                conversationId: conversation._id,
+                title: updatedConversation.title,
+              }),
+            );
+            conversation = updatedConversation;
+          } catch (error) {
+            console.error("Failed to update conversation title:", error);
+          }
         }
       }
 
@@ -126,20 +133,42 @@ function ChatInput({ onRequestStart, onRequestEnd }) {
         }),
       );
 
+      assistantClientId = `${conversation._id}-${Date.now()}`;
+      let streamedResponse = "";
+      dispatch(
+        addMessage({
+          conversationId: conversation._id,
+          clientId: assistantClientId,
+          role: "assistant",
+          content: "",
+        }),
+      );
       const data = await sendMessage({
         prompt: content,
         conversationId: conversation._id,
         agent: selectedAgent,
         file: fileToSend,
+      }, {
+        onToken: (token) => {
+          streamedResponse += token;
+          dispatch(
+            updateMessageContent({
+              clientId: assistantClientId,
+              content: streamedResponse,
+            }),
+          );
+        },
       });
       console.log("AI response:", data?.response);
-      if (data?.response) {
+      dispatch(removeMessage(assistantClientId));
+      if (data?.response && activeConversationIdRef.current === conversation._id) {
         dispatch(
           addMessage({
             conversationId: conversation._id,
             role: "assistant",
             content: data.response,
-            images: data.images || []
+            images: data.images || [],
+            artifacts: data.artifacts || [],
           }),
         );
         dispatch(setArtifacts(data.artifacts || []));
@@ -147,8 +176,9 @@ function ChatInput({ onRequestStart, onRequestEnd }) {
       }
     } catch (error) {
       console.error("Failed to send message:", error);
+      if (assistantClientId) dispatch(removeMessage(assistantClientId));
       setSendError(
-        error.response?.data?.message || "Could not send the message. Please try again.",
+        error.message || error.response?.data?.message || "Could not send the message. Please try again.",
       );
       setPrompt(content);
       setSelectedFile(fileToSend);

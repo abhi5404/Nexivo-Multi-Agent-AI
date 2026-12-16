@@ -98,6 +98,13 @@ ${previousContent || "No previous response was referenced."}
     return {
         ...state,
         aiResponse: `# PPT Generated\n\n**${data.title}**\n\n[Download PPT](${downloadUrl})`,
-        artifacts: [],
+        artifacts: [{
+            id: Date.now(),
+            type: "ppt",
+            title: data.title,
+            slides: data.sections.length + 1,
+            url: downloadUrl,
+            downloadUrl,
+        }],
     };
 };

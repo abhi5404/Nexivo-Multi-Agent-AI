@@ -1,5 +1,4 @@
 import { searchTool } from "../config/tavily.js";
-import { deductUserCredits } from "../utils/deductCredits.js";
 
 export const searchAgent = async (state) => {
   try {
@@ -18,7 +17,6 @@ export const searchAgent = async (state) => {
       })
       .join("\n\n");
 
-    await deductUserCredits(state.userId, state.agent);
     return {
         ...state,
         searchResults: results,

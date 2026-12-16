@@ -2,6 +2,7 @@ import { getModels } from "../config/llmModels.js";
 import { getMemory } from "../config/memory.js";
 import { SystemMessage, HumanMessage, AIMessage } from "@langchain/core/messages";
 import { deductUserCredits } from "../utils/deductCredits.js";
+import { streamChatResponse } from "../utils/streamChatResponse.js";
 
 export const chatAgent = async (state) => {
     try {
@@ -57,21 +58,22 @@ if (
     messages.push(new HumanMessage(state.prompt));
 }
 
-console.log(messages)
+    const responseContent = await streamChatResponse(llm, messages, {
+        signal: state.signal,
+        onToken: state.onToken,
+    });
 
-    const response = await llm.invoke(messages)
-     await deductUserCredits(state.userId, state.agent);
+    if (state.agent === "chat" || state.agent === "search") {
+        await deductUserCredits(state.userId, state.agent);
+    }
 return {
     ...state,
-    aiResponse: response.content.trim()
+    aiResponse: responseContent
 }
 
 
 } catch (error) {
     console.error("Chat agent error:", error)
-    return {
-        ...state,
-        aiResponse: "Sorry, I could not process your request right now."
-    }
+    throw error;
 }
 }

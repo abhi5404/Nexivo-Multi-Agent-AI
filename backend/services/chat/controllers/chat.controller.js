@@ -64,12 +64,48 @@ export const updateConversation = async (req, res) => {
     }
 };
 
+export const deleteConversation = async (req, res) => {
+    try {
+        const userId = req.headers["x-user-id"];
+        if (!userId) {
+            return res.status(400).json({ message: "Missing user ID" });
+        }
+
+        const conversation = await Conversation.findOne({
+            _id: req.params.id,
+            userId,
+        });
+        if (!conversation) {
+            return res.status(404).json({ message: "Conversation not found" });
+        }
+
+        await Message.deleteMany({ conversationId: conversation._id });
+        await Conversation.deleteOne({ _id: conversation._id, userId });
+        return res.status(200).json({ message: "Conversation deleted" });
+    } catch (error) {
+        console.error("Error deleting conversation:", error);
+        return res.status(500).json({ message: "Error deleting conversation" });
+    }
+};
+
 export const saveMessage = async (req, res) => {
     try {
         const { conversationId , role, content, images, artifacts } = req.body;
+        const userId = req.headers["x-user-id"];
         if (!conversationId || !role || typeof content !== "string") {
             return res.status(400).json({ message: "conversationId, role and content are required" });
         }
+        if (!userId) {
+            return res.status(400).json({ message: "Missing user ID" });
+        }
+        const conversation = await Conversation.exists({
+            _id: conversationId,
+            userId,
+        });
+        if (!conversation) {
+            return res.status(404).json({ message: "Conversation not found" });
+        }
+
         const message = await Message.create({
             conversationId,
             role,
@@ -89,7 +125,18 @@ export const saveMessage = async (req, res) => {
 
 export const getMessage = async (req, res) => {
     try {
-      
+        const userId = req.headers["x-user-id"];
+        if (!userId) {
+            return res.status(400).json({ message: "Missing user ID" });
+        }
+        const conversation = await Conversation.exists({
+            _id: req.params.conversationId,
+            userId,
+        });
+        if (!conversation) {
+            return res.status(404).json({ message: "Conversation not found" });
+        }
+
         const message = await Message.find({
             conversationId : req.params.conversationId
         }).sort({ createdAt: 1 });

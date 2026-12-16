@@ -6,7 +6,7 @@ export const plans = {
         name: "Free",
         amount: 0,
         currency: "INR",
-        credits: 100,
+        credits: 1000,
         validity: "1 month",
     },
 
@@ -15,7 +15,7 @@ export const plans = {
         name: "Basic",
         amount: 199,
         currency: "INR",
-        credits: 500,
+        credits: 5000,
         validity: "1 month",
     },
     standard: {
@@ -23,7 +23,7 @@ export const plans = {
         name: "Standard",
         amount: 499,
         currency: "INR",
-        credits: 1000,
+        credits: 15000,
         validity: "1 month",
     },
     premium: {
@@ -31,7 +31,7 @@ export const plans = {
         name: "Premium",
         amount: 999,
         currency: "INR",
-        credits: 2000,
+        credits: 30000,
         validity: "1 month",
     },
 };

@@ -1,5 +1,6 @@
 import { getModels } from "../config/llmModels.js";
 import { deductUserCredits } from "../utils/deductCredits.js";
+import { streamChatResponse } from "../utils/streamChatResponse.js";
 
 
 export const codingAgent = async (state) => {
@@ -112,7 +113,7 @@ ${state.prompt}
         };
     }
 
-    const res = await llm.invoke(`
+    const data = await streamChatResponse(llm, [`
 The user's request is:
 ${intent}
 
@@ -136,9 +137,11 @@ Use headings like:
 
 User Request:
 ${state.prompt}
-    `);
+    `], {
+        signal: state.signal,
+        onToken: state.onToken,
+    });
 
-    const data = res.content;
      await deductUserCredits(state.userId, state.agent);
     return {
         ...state,

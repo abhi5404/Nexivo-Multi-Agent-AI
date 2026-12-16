@@ -120,6 +120,12 @@ ${previousContent || "No previous response was referenced."}
     return {
         ...state,
         aiResponse: `# PDF Generated\n\n**${data.title}**\n\n[Download PDF](${downloadUrl})`,
-        artifacts: [],
+        artifacts: [{
+            id: Date.now(),
+            type: "pdf",
+            title: data.title,
+            url: downloadUrl,
+            downloadUrl,
+        }],
     };
 };

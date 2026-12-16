@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { AnimatePresence, motion } from "motion/react";
 import Editor from '@monaco-editor/react';
 import PanelResizeHandle from "./PanelResizeHandle";
 import {
   Check,
+  ChevronLeft,
+  ChevronRight,
   Code2,
   Copy,
   Download,
@@ -12,6 +14,9 @@ import {
   Eye,
   FileCode2,
   Files,
+  Maximize2,
+  Minus,
+  Plus,
   FolderCode,
   PanelRightClose,
   PanelRightOpen,
@@ -57,6 +62,10 @@ function Artifact({
   const [previewMode, setPreviewMode] = useState("desktop");
   const [copied, setCopied] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
+  const [pdfPage, setPdfPage] = useState(1);
+  const [pdfZoom, setPdfZoom] = useState(100);
+  const [pptSlide, setPptSlide] = useState(1);
+  const viewerRef = useRef(null);
 
   const artifact = artifacts[activeArtifact] || artifacts[0];
   const files = useMemo(
@@ -64,6 +73,18 @@ function Artifact({
     [artifact],
   );
   const file = files[activeFile] || files[0];
+  const artifactType = String(artifact?.type || "").toLowerCase();
+  const isPdfArtifact = artifactType === "pdf";
+  const isPptArtifact = artifactType === "ppt" || artifactType === "powerpoint";
+  const documentUrl = artifact?.url || artifact?.downloadUrl || "";
+  const downloadUrl = artifact?.downloadUrl || documentUrl;
+  const slideCount = Number(artifact?.slides) || null;
+  const pdfPreviewUrl = documentUrl
+    ? `${documentUrl}#page=${pdfPage}&zoom=${pdfZoom}`
+    : "";
+  const pptPreviewUrl = documentUrl
+    ? `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(documentUrl)}&wdAr=1.5&wdEaa=1&wdSlideIndex=${pptSlide}`
+    : "";
   const projectName =
     artifact?.title || artifact?.name || artifact?.type || "Project";
   const maxWidth =
@@ -123,6 +144,27 @@ function Artifact({
     if (!previewHtml) return;
     const blob = new Blob([previewHtml], { type: "text/html" });
     window.open(URL.createObjectURL(blob), "_blank", "noopener,noreferrer");
+  };
+
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await viewerRef.current?.requestFullscreen();
+      }
+    } catch (error) {
+      console.error("Could not toggle artifact fullscreen:", error);
+    }
+  };
+
+  const downloadArtifact = () => {
+    if (!downloadUrl) return;
+    const link = document.createElement("a");
+    link.href = downloadUrl;
+    link.download = artifact.title || (isPdfArtifact ? "document.pdf" : "presentation.pptx");
+    link.rel = "noreferrer";
+    link.click();
   };
 
   return (
@@ -244,6 +286,145 @@ function Artifact({
             </div>
           )}
 
+          {(isPdfArtifact || isPptArtifact) && documentUrl ? (
+            <section
+              ref={viewerRef}
+              className="flex min-h-0 flex-1 flex-col bg-[#090b0e]"
+              aria-label={isPdfArtifact ? "PDF preview" : "Presentation preview"}
+            >
+              <div className="flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-1.5">
+                <div className="flex items-center gap-1">
+                  {isPdfArtifact ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={pdfPage <= 1}
+                        onClick={() => setPdfPage((page) => Math.max(1, page - 1))}
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-white/[0.07] disabled:opacity-40"
+                        aria-label="Previous PDF page"
+                      >
+                        <ChevronLeft size={15} />
+                      </button>
+                      <label className="flex items-center gap-1 text-[11px] text-slate-400">
+                        Page
+                        <input
+                          type="number"
+                          min="1"
+                          value={pdfPage}
+                          onChange={(event) =>
+                            setPdfPage(Math.max(1, Number(event.target.value) || 1))
+                          }
+                          aria-label="PDF page number"
+                          className="w-12 rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-1 text-center text-slate-200"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setPdfPage((page) => page + 1)}
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-white/[0.07]"
+                        aria-label="Next PDF page"
+                      >
+                        <ChevronRight size={15} />
+                      </button>
+                      <span className="mx-1 h-4 w-px bg-white/[0.1]" />
+                      <button
+                        type="button"
+                        disabled={pdfZoom <= 50}
+                        onClick={() => setPdfZoom((zoom) => Math.max(50, zoom - 25))}
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-white/[0.07] disabled:opacity-40"
+                        aria-label="Zoom out"
+                      >
+                        <Minus size={13} />
+                      </button>
+                      <span className="w-10 text-center text-[10px] text-slate-400">
+                        {pdfZoom}%
+                      </span>
+                      <button
+                        type="button"
+                        disabled={pdfZoom >= 200}
+                        onClick={() => setPdfZoom((zoom) => Math.min(200, zoom + 25))}
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-white/[0.07] disabled:opacity-40"
+                        aria-label="Zoom in"
+                      >
+                        <Plus size={13} />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={pptSlide <= 1}
+                        onClick={() => setPptSlide((slide) => Math.max(1, slide - 1))}
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-white/[0.07] disabled:opacity-40"
+                        aria-label="Previous slide"
+                      >
+                        <ChevronLeft size={15} />
+                      </button>
+                      <span className="min-w-16 text-center text-[11px] text-slate-400">
+                        Slide {pptSlide}{slideCount ? ` / ${slideCount}` : ""}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={Boolean(slideCount && pptSlide >= slideCount)}
+                        onClick={() =>
+                          setPptSlide((slide) =>
+                            slideCount ? Math.min(slideCount, slide + 1) : slide + 1,
+                          )
+                        }
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-white/[0.07] disabled:opacity-40"
+                        aria-label="Next slide"
+                      >
+                        <ChevronRight size={15} />
+                      </button>
+                    </>
+                  )}
+                </div>
+                <div className="flex items-center gap-1">
+                  {isPdfArtifact && (
+                    <button
+                      type="button"
+                      onClick={() => window.open(documentUrl, "_blank", "noopener,noreferrer")}
+                      className="flex h-7 items-center gap-1.5 rounded-md px-2 text-[10px] text-slate-400 hover:bg-white/[0.07] hover:text-slate-200"
+                      title="Open in new tab"
+                    >
+                      <ExternalLink size={12} />
+                      Open
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={downloadArtifact}
+                    className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-white/[0.07] hover:text-slate-200"
+                    aria-label="Download artifact"
+                    title="Download"
+                  >
+                    <Download size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleFullscreen}
+                    className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-white/[0.07] hover:text-slate-200"
+                    aria-label="Toggle fullscreen"
+                    title="Full screen"
+                  >
+                    <Maximize2 size={13} />
+                  </button>
+                </div>
+              </div>
+              <iframe
+                key={isPdfArtifact ? pdfPreviewUrl : pptPreviewUrl}
+                title={artifact.title || (isPdfArtifact ? "PDF document" : "Presentation")}
+                src={isPdfArtifact ? pdfPreviewUrl : pptPreviewUrl}
+                allowFullScreen
+                className="min-h-0 flex-1 border-0 bg-white"
+              />
+            </section>
+          ) : isPdfArtifact || isPptArtifact ? (
+            <div className="flex flex-1 items-center justify-center px-6 text-center text-xs text-slate-500">
+              This generated file has no preview URL.
+            </div>
+          ) : (
+            <>
           <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.06] px-4">
             <div className="flex items-center gap-1 rounded-lg border border-white/[0.06] bg-black/10 p-1">
               <button
@@ -488,6 +669,8 @@ function Artifact({
               </motion.div>
             )}
           </AnimatePresence>
+            </>
+          )}
         </motion.div>
       )}
       {!collapsed && (

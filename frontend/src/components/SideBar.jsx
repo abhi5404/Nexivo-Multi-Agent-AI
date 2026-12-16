@@ -3,10 +3,13 @@ import {
   LogIn,
   LogOut,
   MessageSquare,
+  MoreHorizontal,
   PanelLeft,
   PanelRight,
+  Pencil,
   PenSquare,
   Plus,
+  Trash2,
   Moon,
   Sun,
   UserRound,
@@ -16,14 +19,17 @@ import { useDispatch } from "react-redux";
 import { createConversation } from "../features/createConversation";
 import {
   addConversation,
+  removeConversation,
   selectConversation,
   setConversations,
+  setConvTitle,
 } from "../redux/conversationSlice";
 import { useEffect, useState } from "react";
 import { getConversations } from "../features/getConversations";
 import { auth } from "../../utils/firebase";
 import BillingDrawer from "./billingDrawer";
 import PanelResizeHandle from "./PanelResizeHandle";
+import { deleteConversation, updateConversation } from "../features/updateConversations";
 
 function SideBar({
   onLogin,
@@ -50,6 +56,10 @@ function SideBar({
   const credits = user?.credits ?? 0;
   const [imageErrorUrl, setImageErrorUrl] = useState(null);
   const [showBilling, setShowBilling] = useState(false);
+  const [openConversationMenu, setOpenConversationMenu] = useState(null);
+  const [renameTarget, setRenameTarget] = useState(null);
+  const [renameTitle, setRenameTitle] = useState("");
+  const [conversationError, setConversationError] = useState("");
   const maxWidth =
     window.innerWidth <= 1023
       ? Math.min(480, window.innerWidth * 0.88)
@@ -66,6 +76,51 @@ function SideBar({
     dispatch(addConversation(data));
     dispatch(selectConversation(data));
     closeOnSmallScreen();
+  };
+
+  const handleRename = async (event) => {
+    event.preventDefault();
+    const title = renameTitle.trim();
+    if (!renameTarget || !title) return;
+
+    try {
+      const updatedConversation = await updateConversation({
+        id: renameTarget._id,
+        title,
+      });
+      dispatch(
+        setConvTitle({
+          conversationId: renameTarget._id,
+          title: updatedConversation.title,
+        }),
+      );
+      setRenameTarget(null);
+      setConversationError("");
+    } catch (error) {
+      console.error("Failed to rename conversation:", error);
+      setConversationError(
+        error.response?.data?.message || "Could not rename this conversation.",
+      );
+    }
+  };
+
+  const handleDelete = async (conversation) => {
+    const confirmed = window.confirm(
+      `Delete "${conversation.title || "New Chat"}"? This cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    try {
+      await deleteConversation(conversation._id);
+      dispatch(removeConversation(conversation._id));
+      setOpenConversationMenu(null);
+      setConversationError("");
+    } catch (error) {
+      console.error("Failed to delete conversation:", error);
+      setConversationError(
+        error.response?.data?.message || "Could not delete this conversation.",
+      );
+    }
   };
 
   useEffect(() => {
@@ -281,36 +336,79 @@ function SideBar({
                   const isActive = selectedConversation?._id === conversation?._id;
 
                   return (
-                    <button
+                    <div
                       key={conversation._id}
-                      type="button"
-                      onClick={() => {
-                        dispatch(selectConversation(conversation));
-                        closeOnSmallScreen();
-                      }}
-                      className={`group mb-1 flex w-full cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors duration-200 ${
+                      className={`group relative mb-1 flex w-full items-center rounded-lg border transition-colors duration-200 ${
                         isActive
                           ? "border-indigo-400/15 bg-indigo-500/[0.08]"
                           : "border-transparent text-slate-400 hover:border-indigo-300/10 hover:bg-indigo-400/[0.07] hover:text-slate-200"
                       }`}
                     >
-                      <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors duration-200 ${
-                          isActive
-                            ? "bg-indigo-400/15 text-indigo-300"
-                            : "bg-white/[0.035] text-slate-600 group-hover:bg-indigo-400/15 group-hover:text-indigo-300"
-                        }`}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          dispatch(selectConversation(conversation));
+                          setOpenConversationMenu(null);
+                          closeOnSmallScreen();
+                        }}
+                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 border-0 bg-transparent px-3 py-2 text-left"
                       >
-                        <MessageSquare size={13} strokeWidth={1.7} />
-                      </span>
-                      <span
-                        className={`truncate text-[13px] font-medium tracking-[-0.01em] ${
-                          isActive ? "text-slate-100" : "text-slate-400"
-                        }`}
+                        <span
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors duration-200 ${
+                            isActive
+                              ? "bg-indigo-400/15 text-indigo-300"
+                              : "bg-white/[0.035] text-slate-600 group-hover:bg-indigo-400/15 group-hover:text-indigo-300"
+                          }`}
+                        >
+                          <MessageSquare size={13} strokeWidth={1.7} />
+                        </span>
+                        <span
+                          className={`truncate text-[13px] font-medium tracking-[-0.01em] ${
+                            isActive ? "text-slate-100" : "text-slate-400"
+                          }`}
+                        >
+                          {conversation.title || "New Chat"}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Options for ${conversation.title || "New Chat"}`}
+                        aria-expanded={openConversationMenu === conversation._id}
+                        onClick={() =>
+                          setOpenConversationMenu((current) =>
+                            current === conversation._id ? null : conversation._id,
+                          )
+                        }
+                        className="mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border-0 bg-transparent text-slate-500 opacity-0 transition-all hover:bg-white/[0.08] hover:text-slate-200 focus:opacity-100 group-hover:opacity-100"
                       >
-                        {conversation.title || "New Chat"}
-                      </span>
-                    </button>
+                        <MoreHorizontal size={16} />
+                      </button>
+                      {openConversationMenu === conversation._id && (
+                        <div className="absolute right-1 top-9 z-30 w-36 rounded-lg border border-white/[0.1] bg-[#171a21] p-1 shadow-xl">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRenameTarget(conversation);
+                              setRenameTitle(conversation.title || "");
+                              setOpenConversationMenu(null);
+                              setConversationError("");
+                            }}
+                            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-slate-300 hover:bg-white/[0.06] hover:text-white"
+                          >
+                            <Pencil size={13} />
+                            Rename
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(conversation)}
+                            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-rose-300 hover:bg-rose-400/10"
+                          >
+                            <Trash2 size={13} />
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -391,6 +489,58 @@ function SideBar({
         open={showBilling}
         onClose={() => setShowBilling(false)}
       />
+      {conversationError && !renameTarget && (
+        <div role="alert" className="fixed bottom-4 left-4 z-[80] rounded-lg border border-rose-400/20 bg-[#171a21] px-3 py-2 text-xs text-rose-200 shadow-xl">
+          {conversationError}
+        </div>
+      )}
+      {renameTarget && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/65 p-4">
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rename-conversation-title"
+            onSubmit={handleRename}
+            className="w-full max-w-sm rounded-2xl border border-white/[0.1] bg-[#11141b] p-5 shadow-2xl"
+          >
+            <h2 id="rename-conversation-title" className="text-sm font-semibold text-slate-100">
+              Rename conversation
+            </h2>
+            <input
+              autoFocus
+              maxLength={48}
+              value={renameTitle}
+              onChange={(event) => setRenameTitle(event.target.value)}
+              aria-label="Conversation name"
+              className="mt-4 w-full rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400/40"
+            />
+            {conversationError && (
+              <p role="alert" className="mt-2 text-xs text-rose-300">
+                {conversationError}
+              </p>
+            )}
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setRenameTarget(null);
+                  setConversationError("");
+                }}
+                className="rounded-lg px-3 py-2 text-xs text-slate-400 hover:bg-white/[0.05] hover:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={!renameTitle.trim()}
+                className="rounded-lg bg-indigo-500 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-400 disabled:opacity-50"
+              >
+                Save
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </>
   );
 }

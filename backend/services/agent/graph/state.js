@@ -12,4 +12,6 @@ export const agentState = Annotation.Root({
     userId: Annotation(),
     file: Annotation(),
     files: Annotation(),
+    onToken: Annotation(),
+    signal: Annotation(),
 });

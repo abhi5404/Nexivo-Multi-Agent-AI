@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { getModels } from "../config/llmModels.js";
 import { deductUserCredits } from "../utils/deductCredits.js";
+import { streamChatResponse } from "../utils/streamChatResponse.js";
 
 export const imageAnalyser = async (state) => {
     try {
@@ -43,11 +44,14 @@ Rules:
             }),
         ];
 
-        const response = await llm.invoke(messages);
+        const response = await streamChatResponse(llm, messages, {
+            signal: state.signal,
+            onToken: state.onToken,
+        });
         await deductUserCredits(state.userId, state.agent);
         return {
             ...state,
-            aiResponse: String(response.content).trim(),
+            aiResponse: response,
         };
     } catch (error) {
         console.error("Image analysis failed:", error);

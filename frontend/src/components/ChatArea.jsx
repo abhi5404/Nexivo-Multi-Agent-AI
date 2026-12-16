@@ -5,6 +5,7 @@ import { setMessages, setArtifacts } from "../redux/messageSlice";
 import Nav from "./Nav";
 import MessageList from "./MessageList";
 import ChatInput from "./ChatInput";
+import { getArtifactsFromMessage } from "../features/artifactsFromMessage";
 
 function ChatArea({ onToggleSidebar, onOpenArtifacts }) {
   const dispatch = useDispatch();
@@ -33,6 +34,7 @@ function ChatArea({ onToggleSidebar, onOpenArtifacts }) {
       }
 
       dispatch(setMessages([]));
+      dispatch(setArtifacts([]));
       setLoadingHistoryConversationId(conversationId);
       try {
         const loadedMessages = await getMessages(conversationId);
@@ -61,8 +63,14 @@ function ChatArea({ onToggleSidebar, onOpenArtifacts }) {
           dispatch(setMessages(mergedMessages));
           const latestArtifactMessage = [...mergedMessages]
             .reverse()
-            .find((message) => message.artifacts?.length);
-          dispatch(setArtifacts(latestArtifactMessage?.artifacts || []));
+            .find((message) => getArtifactsFromMessage(message).length);
+          dispatch(
+            setArtifacts(
+              latestArtifactMessage
+                ? getArtifactsFromMessage(latestArtifactMessage)
+                : [],
+            ),
+          );
         }
       } finally {
         if (active) {

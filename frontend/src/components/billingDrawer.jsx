@@ -13,10 +13,10 @@ import { verifyPayment } from "../features/verifyPayment";
 import { setUserdata } from "../redux/userSlice";
 
 const plans = [
-  { id: "free", name: "Free", amount: 0, credits: 100 },
-  { id: "basic", name: "Basic", amount: 199, credits: 500 },
-  { id: "standard", name: "Standard", amount: 499, credits: 1000 },
-  { id: "premium", name: "Premium", amount: 999, credits: 2000 },
+  { id: "free", name: "Free", amount: 0, credits: 1000 },
+  { id: "basic", name: "Basic", amount: 199, credits: 5000 },
+  { id: "standard", name: "Standard", amount: 499, credits: 15000 },
+  { id: "premium", name: "Premium", amount: 999, credits: 30000 },
 ];
 
 const formatNumber = (value) =>

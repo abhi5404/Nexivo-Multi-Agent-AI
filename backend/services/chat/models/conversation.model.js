@@ -4,7 +4,7 @@ const conversationSchema = new mongoose.Schema({
      title: 
     {
         type: String,
-         default: "New Conversation",
+         default: "New Chat",
          trim: true,
          maxlength: 48,
     },

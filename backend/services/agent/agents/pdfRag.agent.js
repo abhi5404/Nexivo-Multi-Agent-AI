@@ -6,6 +6,7 @@ import { PDFParse } from "pdf-parse";
 import { getModels } from "../config/llmModels.js";
 import { vectorStore } from "../config/pinecone.js";
 import { deductUserCredits } from "../utils/deductCredits.js";
+import { streamChatResponse } from "../utils/streamChatResponse.js";
 
 export const pdfRag = async (state) => {
     let parser;
@@ -43,7 +44,7 @@ export const pdfRag = async (state) => {
             .join("\n\n");
 
         const llm = await getModels("pdfRag");
-        const response = await llm.invoke([
+        const response = await streamChatResponse(llm, [
             new SystemMessage(`You are CortexAI PDF Assistant.
 
 Rules:
@@ -56,12 +57,15 @@ Rules:
 ${context || "(No relevant text was found in the uploaded PDF.)"}
 
 Question: ${state.prompt}`),
-        ]);
+        ], {
+            signal: state.signal,
+            onToken: state.onToken,
+        });
 
         await deductUserCredits(state.userId, "pdf");
         return {
             ...state,
-            aiResponse: String(response.content).trim(),
+            aiResponse: response,
         };
     } catch (error) {
         console.error("PDF analysis failed:", error);
